@@ -242,6 +242,7 @@ fun Config(initial: Settings, onStart: (Settings) -> Unit) {
                     update(s.copy(refreshHours = it))
                 }
                 Toggle("Ken Burns effect", "Slowly zoom in on cropped photos, drifting towards faces", s.kenBurns) { update(s.copy(kenBurns = it)) }
+                Toggle("Pair up photos", "Show two portrait photos side by side on a landscape screen, or two landscape ones stacked on a portrait screen", s.pairs) { update(s.copy(pairs = it)) }
             }
 
             Section("Schedule", Icons.Rounded.Schedule) {

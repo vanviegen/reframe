@@ -30,6 +30,7 @@ data class Settings(
     val seconds: Int = 20,
     val fadeMs: Int = 1500,
     val kenBurns: Boolean = true,
+    val pairs: Boolean = true,
     val showDate: Boolean = true,
     val showLocation: Boolean = true,
     val showAvatar: Boolean = false,
@@ -50,7 +51,7 @@ data class Settings(
         .putString("server", server).putString("apiKey", apiKey).putBoolean("allPhotos", allPhotos)
         .putStringSet("albums", albums).putStringSet("people", people).putString("order", order.name)
         .putInt("seconds", seconds).putInt("fadeMs", fadeMs).putBoolean("kenBurns", kenBurns)
-        .putBoolean("showDate", showDate).putBoolean("showLocation", showLocation)
+        .putBoolean("pairs", pairs).putBoolean("showDate", showDate).putBoolean("showLocation", showLocation)
         .putBoolean("showAvatar", showAvatar).putBoolean("showCaption", showCaption)
         .putBoolean("showClock", showClock).putBoolean("showToday", showToday)
         .putBoolean("showProgress", showProgress).putInt("refreshHours", refreshHours)
@@ -77,6 +78,7 @@ data class Settings(
                 p.getStringSet("albums", d.albums)!!, p.getStringSet("people", d.people)!!,
                 Order.valueOf(p.getString("order", d.order.name)!!),
                 p.getInt("seconds", d.seconds), p.getInt("fadeMs", d.fadeMs), p.getBoolean("kenBurns", d.kenBurns),
+                p.getBoolean("pairs", d.pairs),
                 p.getBoolean("showDate", d.showDate), p.getBoolean("showLocation", d.showLocation),
                 p.getBoolean("showAvatar", d.showAvatar), p.getBoolean("showCaption", d.showCaption),
                 p.getBoolean("showClock", d.showClock), p.getBoolean("showToday", d.showToday),
@@ -91,7 +93,8 @@ data class Settings(
 
 data class Album(val id: String, val name: String, val count: Int, val thumbId: String?)
 data class Person(val id: String, val name: String)
-data class Photo(val id: String, val date: LocalDateTime?, val location: String, val caption: String, val ownerId: String)
+/** [aspect] is width over height as shown (EXIF rotation applied), null where Immich doesn't know the size. */
+data class Photo(val id: String, val date: LocalDateTime?, val location: String, val caption: String, val ownerId: String, val aspect: Float?)
 data class User(val id: String, val name: String)
 
 /** Normalizes user input like "photos.example.com/" into "https://photos.example.com". */
@@ -161,7 +164,11 @@ class Immich(server: String, private val apiKey: String) {
         // localDateTime is the wall-clock time where the photo was taken, encoded as if it were UTC.
         val date = runCatching { OffsetDateTime.parse(a.getString("localDateTime")).toLocalDateTime() }.getOrNull()
         val location = listOfNotNull(str("city"), str("country")).distinct().joinToString(", ")
-        return Photo(a.getString("id"), date, location, str("description") ?: "", a.getString("ownerId"))
+        val w = exif.optDouble("exifImageWidth").toFloat()
+        val h = exif.optDouble("exifImageHeight").toFloat()
+        // EXIF orientations 5 to 8 turn the image a quarter.
+        val aspect = (if (str("orientation") in listOf("5", "6", "7", "8")) h / w else w / h).takeIf { it.isFinite() && it > 0 }
+        return Photo(a.getString("id"), date, location, str("description") ?: "", a.getString("ownerId"), aspect)
     }
 
     /** The area holding all faces Immich found in an asset, in fractions of the image; null without faces. */

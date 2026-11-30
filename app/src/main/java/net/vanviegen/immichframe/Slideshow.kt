@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -110,21 +111,24 @@ private fun Player(s: Settings, api: Immich, loader: coil.ImageLoader, photos: L
     val progress = remember { Animatable(0f) }
     val users = remember { mutableStateMapOf<String, User>() }
     val faces = remember { mutableStateMapOf<String, Rect?>() }
-    val photo = photos[index.mod(photos.size)]
+    val config = LocalConfiguration.current
+    val landscape = config.screenWidthDp > config.screenHeightDp
+    val slides = remember(photos, s.pairs, landscape) { slides(photos, s.pairs, landscape) }
+    val slide = slides[index.mod(slides.size)]
     fun go(delta: Int) { index += delta; controlsTouched++ }
 
-    // Preload the next photo (and its faces) so the transition never shows an empty frame.
-    LaunchedEffect(index, photos) {
-        val next = photos[(index + 1).mod(photos.size)].id
-        loader.enqueue(ImageRequest.Builder(context).data(api.previewUrl(next)).build())
-        if (s.framing != Framing.WHOLE) for (id in listOf(photo.id, next)) if (id !in faces) {
+    // Preload the next slide (and faces) so the transition never shows an empty frame.
+    LaunchedEffect(index, slides) {
+        val next = slides[(index + 1).mod(slides.size)].map { it.id }
+        for (id in next) loader.enqueue(ImageRequest.Builder(context).data(api.previewUrl(id)).build())
+        if (s.framing != Framing.WHOLE) for (id in slide.map { it.id } + next) if (id !in faces) {
             // No faces where the key may not read them (face.read) or the server can't be reached.
             val found = runCatching { withContext(Dispatchers.IO) { api.faces(id) } }.getOrNull()
             ensureActive() // A lookup cut short by a swipe found nothing: leave it to the next one.
             faces[id] = found
         }
-        if (s.showAvatar && photo.ownerId !in users) runCatching {
-            users[photo.ownerId] = withContext(Dispatchers.IO) { api.user(photo.ownerId) }
+        if (s.showAvatar) for (owner in slide.map { it.ownerId }) if (owner !in users) runCatching {
+            users[owner] = withContext(Dispatchers.IO) { api.user(owner) }
         }
     }
     LaunchedEffect(index, paused) {
@@ -163,7 +167,18 @@ private fun Player(s: Settings, api: Immich, loader: coil.ImageLoader, photos: L
     ) {
         val fade = if (s.fadeMs > 0) tween<Float>(s.fadeMs) else snap()
         Crossfade(index, animationSpec = fade, label = "photo") { i ->
-            Slide(s, api, loader, photos[i.mod(photos.size)], faces, users)
+            val shown = slides[i.mod(slides.size)]
+            if (shown.size == 1) Slide(s, api, loader, shown[0], faces, users)
+            else {
+                // Ken Burns would zoom the halves out of step, so pairs stand still.
+                val still = s.copy(kenBurns = false)
+                if (landscape) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (p in shown) Box(Modifier.weight(1f)) { Slide(still, api, loader, p, faces, users) }
+                }
+                else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (p in shown) Box(Modifier.weight(1f)) { Slide(still, api, loader, p, faces, users) }
+                }
+            }
         }
 
         if (s.showClock || s.showToday) Clock(s, Modifier.align(Alignment.TopEnd).padding(32.dp))
@@ -177,7 +192,7 @@ private fun Player(s: Settings, api: Immich, loader: coil.ImageLoader, photos: L
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .35f))) {
                 Row(Modifier.align(Alignment.TopStart).padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
                     Actions(onSettings, onSleep, openSystem, Modifier.padding(end = 16.dp))
-                    Text("${index.mod(photos.size) + 1} / ${photos.size}", style = shadowed, fontSize = 16.sp)
+                    Text("${index.mod(slides.size) + 1} / ${slides.size}", style = shadowed, fontSize = 16.sp)
                 }
                 RoundButton(Icons.Rounded.ChevronLeft, "Previous", { go(-1) }, Modifier.align(Alignment.CenterStart).padding(24.dp))
                 RoundButton(Icons.Rounded.ChevronRight, "Next", { go(1) }, Modifier.align(Alignment.CenterEnd).padding(24.dp))
@@ -296,6 +311,27 @@ private fun Actions(onSettings: (() -> Unit)?, onSleep: (() -> Unit)?, openSyste
         if (onSettings != null) RoundButton(Icons.Rounded.Android, "Android settings", {
             openSystem(Intent(android.provider.Settings.ACTION_SETTINGS))
         })
+    }
+}
+
+/**
+ * Groups [photos] into slides. With [pairs], a photo in the wrong orientation for the screen (portrait on a
+ * [landscape] one, or the other way round) takes the next such photo along, which is then skipped where it was.
+ */
+private fun slides(photos: List<Photo>, pairs: Boolean, landscape: Boolean): List<List<Photo>> {
+    if (!pairs) return photos.map { listOf(it) }
+    fun wrong(p: Photo) = p.aspect != null && if (landscape) p.aspect < 1 else p.aspect > 1
+    val taken = BooleanArray(photos.size)
+    var partner = 0
+    return photos.indices.mapNotNull { i ->
+        if (taken[i]) return@mapNotNull null
+        if (!wrong(photos[i])) return@mapNotNull listOf(photos[i])
+        // Partners are found in order, so the search can resume where the last one ended.
+        partner = maxOf(partner, i + 1)
+        while (partner < photos.size && !wrong(photos[partner])) partner++
+        if (partner == photos.size) return@mapNotNull listOf(photos[i])
+        taken[partner] = true
+        listOf(photos[i], photos[partner++])
     }
 }
 
