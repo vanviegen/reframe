@@ -145,7 +145,12 @@ class Immich(server: String, private val apiKey: String) {
             while (page != null) {
                 f.put("type", "IMAGE").put("withExif", true).put("size", 1000).put("page", page.toInt())
                 val assets = JSONObject(call("/search/metadata", f)).getJSONObject("assets")
-                for (a in assets.getJSONArray("items").map { it }) all.getOrPut(a.getString("id")) { photo(a) }
+                for (a in assets.getJSONArray("items").map { it }) {
+                    // Immich sets a thumbhash once it made the previews; without one there's nothing to show
+                    // (still being processed, or a broken upload such as an empty file).
+                    if (a.isNull("thumbhash")) continue
+                    all.getOrPut(a.getString("id")) { photo(a) }
+                }
                 onProgress(all.size)
                 page = assets.optString("nextPage").takeIf { it.isNotEmpty() && it != "null" }
             }
