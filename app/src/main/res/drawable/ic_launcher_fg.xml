@@ -1,0 +1,23 @@
+<!-- A framed photo of hills under a setting sun; drawn inside the adaptive icon's safe zone (21..87). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Soft shadow under the frame. -->
+    <path android:fillColor="#33000000"
+        android:pathData="M33,37h46a5,5 0,0 1,5 5v30a5,5 0,0 1,-5 5h-46a5,5 0,0 1,-5 -5v-30a5,5 0,0 1,5 -5z" />
+    <group>
+    <clip-path android:pathData="M31,34h46a5,5 0,0 1,5 5v30a5,5 0,0 1,-5 5h-46a5,5 0,0 1,-5 -5v-30a5,5 0,0 1,5 -5z" />
+    <!-- The photo: evening sky. -->
+    <path android:fillColor="#FF2C2470" android:pathData="M26,34h56v40h-56z" />
+    <path android:fillColor="#FF4A37A8" android:pathData="M26,45h56v7h-56z" />
+    <path android:fillColor="#FF6B4FD8" android:pathData="M26,52h56v10h-56z" />
+    <!-- Sun with a glow. -->
+    <path android:fillColor="#40FFC857" android:pathData="M63,50m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0" />
+    <path android:fillColor="#FFFFC857" android:pathData="M63,50m-5.5,0a5.5,5.5 0,1 1,11 0a5.5,5.5 0,1 1,-11 0" />
+    <!-- Hills, far and near. -->
+    <path android:fillColor="#FF9A80F5" android:pathData="M26,64L40,51L50,59L57,54L82,66V74H26Z" />
+    <path android:fillColor="#FFF4B3CE" android:pathData="M26,74V68C34,62 42,61 52,65C60,68 70,64 82,62V74Z" />
+    </group>
+    <!-- The frame. -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="4"
+        android:pathData="M31,34h46a5,5 0,0 1,5 5v30a5,5 0,0 1,-5 5h-46a5,5 0,0 1,-5 -5v-30a5,5 0,0 1,5 -5z" />
+</vector>

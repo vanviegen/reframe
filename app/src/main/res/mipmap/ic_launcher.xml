@@ -1,0 +1,10 @@
+<!-- Android before 8 has no adaptive icons: the same layers on a rounded square. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <corners android:radius="22dp" />
+            <gradient android:angle="315" android:startColor="#FF241C5C" android:centerColor="#FF5A3FC0" android:endColor="#FFE0699A" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/ic_launcher_fg" />
+</layer-list>

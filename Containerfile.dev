@@ -1,0 +1,25 @@
+FROM docker.io/library/debian:bookworm-slim
+ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates curl git sudo bash procps less nano unzip zip python3 \
+      openjdk-17-jdk-headless \
+    && rm -rf /var/lib/apt/lists/*
+ENV ANDROID_HOME=/opt/android-sdk GRADLE_HOME=/opt/gradle
+ENV PATH=$PATH:/opt/android-sdk/cmdline-tools/latest/bin
+RUN curl -fsSL -o /tmp/g.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip \
+    && unzip -q /tmp/g.zip -d /opt && mv /opt/gradle-8.11.1 /opt/gradle \
+    && curl -fsSL -o /tmp/t.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip \
+    && mkdir -p $ANDROID_HOME/cmdline-tools && unzip -q /tmp/t.zip -d $ANDROID_HOME/cmdline-tools \
+    && mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest \
+    && yes | sdkmanager --licenses >/dev/null \
+    && sdkmanager "platforms;android-35" "build-tools;34.0.0" "platform-tools" >/dev/null \
+    && rm /tmp/*.zip
+RUN useradd -m -u 1000 -s /bin/bash dev && echo 'dev ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/dev \
+    && chown -R dev /opt/android-sdk
+USER dev
+WORKDIR /work
+LABEL tps.cache="/home/dev/.gradle"
+LABEL tps.test="/opt/gradle/bin/gradle --no-daemon -q assembleDebug"
+# Builds the debug APK and serves it for download/sideloading.
+EXPOSE 8000
+CMD /opt/gradle/bin/gradle --no-daemon -q assembleDebug && python3 -m http.server 8000 --bind 0.0.0.0 -d app/build/outputs/apk/debug
