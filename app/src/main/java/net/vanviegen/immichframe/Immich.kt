@@ -1,8 +1,11 @@
 package net.vanviegen.immichframe
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.StatFs
 import androidx.compose.ui.geometry.Rect
 import coil.ImageLoader
+import coil.disk.DiskCache
 import kotlin.math.max
 import kotlin.math.min
 import coil.util.DebugLogger
@@ -44,6 +47,8 @@ data class Settings(
     val endHour: Int = 23,
     val days: Set<String> = (1..7).map { it.toString() }.toSet(),
     val framing: Framing = Framing.SMART,
+    /** Share of free storage the photo cache may fill. */
+    val cachePercent: Int = 80,
 ) {
     val configured get() = server.isNotBlank() && apiKey.isNotBlank() && (allPhotos || albums.isNotEmpty() || people.isNotEmpty())
 
@@ -56,7 +61,8 @@ data class Settings(
         .putBoolean("showClock", showClock).putBoolean("showToday", showToday)
         .putBoolean("showProgress", showProgress).putInt("refreshHours", refreshHours)
         .putBoolean("schedule", schedule).putInt("startHour", startHour).putInt("endHour", endHour)
-        .putStringSet("days", days).putString("framing", framing.name).apply()
+        .putStringSet("days", days).putString("framing", framing.name)
+        .putInt("cachePercent", cachePercent).apply()
 
     /** Whether the slideshow should show at [t], rather than sleep, under the schedule. */
     fun awake(t: LocalDateTime) = !schedule || if (startHour < endHour) selected(t) && t.hour in startHour until endHour
@@ -86,6 +92,8 @@ data class Settings(
                 p.getBoolean("schedule", d.schedule), p.getInt("startHour", d.startHour),
                 p.getInt("endHour", d.endHour), p.getStringSet("days", d.days)!!,
                 Framing.valueOf(p.getString("framing", d.framing.name)!!),
+                // A phone has other uses for its storage; a photo frame (no telephony) has none.
+                p.getInt("cachePercent", if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) 5 else d.cachePercent),
             )
         }
     }
@@ -196,15 +204,25 @@ class Immich(server: String, private val apiKey: String) {
         private var loader: ImageLoader? = null
         private var loaderKey = ""
 
-        /** A Coil image loader that authenticates against Immich with the given key. */
-        fun imageLoader(context: Context, apiKey: String): ImageLoader {
-            if (loader == null || loaderKey != apiKey) {
-                loaderKey = apiKey
-                loader = ImageLoader.Builder(context.applicationContext).okHttpClient(
+        /** A Coil image loader that authenticates against Immich with the given key, caching up to [cachePercent] of [cacheRoom]. */
+        fun imageLoader(context: Context, apiKey: String, cachePercent: Int): ImageLoader {
+            val app = context.applicationContext
+            if (loader == null || loaderKey != "$apiKey $cachePercent") {
+                loaderKey = "$apiKey $cachePercent"
+                loader = ImageLoader.Builder(app).okHttpClient(
                     http.newBuilder().addInterceptor { it.proceed(it.request().newBuilder().header("x-api-key", apiKey).build()) }.build()
-                ).crossfade(true).logger(DebugLogger()).build()
+                ).diskCache {
+                    DiskCache.Builder().directory(cacheDir(app)).maxSizeBytes(max(10L shl 20, cacheRoom(app) / 100 * cachePercent)).build()
+                }.crossfade(true).logger(DebugLogger()).build()
             }
             return loader!!
         }
+
+        /** Room the photo cache has: free storage plus what it takes already. */
+        fun cacheRoom(context: Context) =
+            StatFs(context.cacheDir.path).availableBytes + cacheDir(context).walk().filter { it.isFile }.sumOf { it.length() }
+
+        // Coil's default directory.
+        private fun cacheDir(context: Context) = context.cacheDir.resolve("image_cache")
     }
 }

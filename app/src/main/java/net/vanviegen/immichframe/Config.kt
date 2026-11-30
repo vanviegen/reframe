@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings.ACTION_DREAM_SETTINGS
 import android.provider.Settings.ACTION_SETTINGS
+import android.text.format.Formatter
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -57,6 +58,7 @@ val frameColors = darkColorScheme(
 private val secondsOptions = listOf(0, 5, 10, 15, 20, 30, 45, 60, 120, 300, 600)
 private val refreshOptions = listOf(0, 1, 2, 4, 8, 12, 24)
 private val fadeOptions = listOf(0, 250, 500, 1000, 1500, 2000, 3000, 5000)
+private val cacheOptions = listOf(1, 2, 5, 10, 25, 50, 80)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -83,7 +85,8 @@ fun Config(initial: Settings, onStart: (Settings) -> Unit) {
         }.onFailure { status = it.message ?: it.toString() }
     }
     val api = remember(s.server, s.apiKey) { Immich(s.server, s.apiKey) }
-    val loader = remember(s.apiKey) { Immich.imageLoader(context, s.apiKey) }
+    // The cache size as it was: another size would open a second cache on the same directory.
+    val loader = remember(s.apiKey) { Immich.imageLoader(context, s.apiKey, initial.cachePercent) }
 
     val focus = LocalFocusManager.current
     val done = KeyboardActions(onDone = { focus.clearFocus() })
@@ -286,6 +289,9 @@ fun Config(initial: Settings, onStart: (Settings) -> Unit) {
                 val openSystem = rememberSystemScreenOpener()
                 Link("Use as screensaver", "Pick Immich Frame in the system's screensaver settings") { openSystem(Intent(ACTION_DREAM_SETTINGS)) }
                 Link("Android settings", "Wi-Fi, display, date and time, default home app") { openSystem(Intent(ACTION_SETTINGS)) }
+                val cacheRoom by produceState(0L) { value = withContext(Dispatchers.IO) { Immich.cacheRoom(context) } }
+                Stepper("Photo cache, of free storage", cacheOptions, s.cachePercent,
+                    { "$it% · ${Formatter.formatShortFileSize(context, cacheRoom / 100 * it)}" }) { update(s.copy(cachePercent = it)) }
                 // Re-read whenever the app comes back, e.g. from Android's screen that grants it.
                 var returnAllowed by remember { mutableStateOf(ReturnButton.allowed(context)) }
                 LifecycleStartEffect(Unit) { returnAllowed = ReturnButton.allowed(context); onStopOrDispose {} }

@@ -15,5 +15,7 @@
 - Pairs up photos in the wrong orientation for the screen (on by default): two portrait photos side by side
   on a landscape screen, or two landscape ones stacked on a portrait screen, without Ken Burns.
 - Skips photos Immich has no previews for (still processing, or a broken upload).
+- Caches photos on the device, up to a configurable share of free storage: 80% by default on photo frames,
+  5% on phones.
 - Keeps retrying at startup while Wi-Fi or the clock aren't ready yet.
 - Runs on Android 5.0 and up, including photo frames without back or home buttons.

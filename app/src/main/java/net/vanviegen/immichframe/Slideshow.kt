@@ -63,7 +63,7 @@ private val shadowed = TextStyle(color = Color.White, shadow = Shadow(Color.Blac
 fun Slideshow(s: Settings, onSettings: (() -> Unit)?, onSleep: (() -> Unit)?) {
     val context = LocalContext.current
     val api = remember(s.server, s.apiKey) { Immich(s.server, s.apiKey) }
-    val loader = remember(s.apiKey) { Immich.imageLoader(context, s.apiKey) }
+    val loader = remember(s.apiKey, s.cachePercent) { Immich.imageLoader(context, s.apiKey, s.cachePercent) }
     // Up here, not in the auto-hiding controls, so its dialog outlives them.
     val openSystem = rememberSystemScreenOpener()
     var photos by remember { mutableStateOf<List<Photo>?>(null) }
