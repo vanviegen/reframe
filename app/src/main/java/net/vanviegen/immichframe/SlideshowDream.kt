@@ -31,7 +31,7 @@ class SlideshowDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
         window.decorView.setViewTreeLifecycleOwner(this)
         window.decorView.setViewTreeSavedStateRegistryOwner(this)
         val settings = Settings.load(this)
-        setContentView(ComposeView(this).apply { setContent { MaterialTheme(frameColors) { Slideshow(settings, null, null) } } })
+        setContentView(ComposeView(this).apply { setContent { MaterialTheme(frameColors) { Slideshow(settings, null, null, null) } } })
     }
 
     override fun onDreamingStarted() { registry.currentState = Lifecycle.State.RESUMED }

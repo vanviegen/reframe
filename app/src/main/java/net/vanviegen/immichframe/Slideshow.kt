@@ -58,9 +58,9 @@ import kotlin.random.Random
 
 private val shadowed = TextStyle(color = Color.White, shadow = Shadow(Color.Black.copy(alpha = .6f), Offset(0f, 2f), 8f))
 
-/** Full-screen slideshow. [onSettings] and [onSleep] are null in the screensaver, which can do neither. */
+/** Full-screen slideshow. [onSettings], [onSleep] and [onPowerOff] are null in the screensaver, which can do none of them. */
 @Composable
-fun Slideshow(s: Settings, onSettings: (() -> Unit)?, onSleep: (() -> Unit)?) {
+fun Slideshow(s: Settings, onSettings: (() -> Unit)?, onSleep: (() -> Unit)?, onPowerOff: (() -> Unit)?) {
     val context = LocalContext.current
     val api = remember(s.server, s.apiKey) { Immich(s.server, s.apiKey) }
     val loader = remember(s.apiKey, s.cachePercent) { Immich.imageLoader(context, s.apiKey, s.cachePercent) }
@@ -85,7 +85,7 @@ fun Slideshow(s: Settings, onSettings: (() -> Unit)?, onSleep: (() -> Unit)?) {
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val list = photos
-        if (list != null) Player(s, api, loader, list, onSettings, onSleep, openSystem)
+        if (list != null) Player(s, api, loader, list, onSettings, onSleep, onPowerOff, openSystem)
         else {
             Column(Modifier.align(Alignment.Center).padding(32.dp).widthIn(max = 520.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator(color = Color.White.copy(alpha = .7f), strokeWidth = 3.dp)
@@ -96,13 +96,13 @@ fun Slideshow(s: Settings, onSettings: (() -> Unit)?, onSleep: (() -> Unit)?) {
                 )
                 error?.let { Text(it, Modifier.padding(top = 8.dp), color = Color.White.copy(alpha = .5f), fontSize = 14.sp, textAlign = TextAlign.Center) }
             }
-            Actions(onSettings, onSleep, openSystem, Modifier.align(Alignment.TopStart).padding(24.dp))
+            Actions(onSettings, onSleep, onPowerOff, openSystem, Modifier.align(Alignment.TopStart).padding(24.dp))
         }
     }
 }
 
 @Composable
-private fun Player(s: Settings, api: Immich, loader: coil.ImageLoader, photos: List<Photo>, onSettings: (() -> Unit)?, onSleep: (() -> Unit)?, openSystem: (Intent) -> Unit) {
+private fun Player(s: Settings, api: Immich, loader: coil.ImageLoader, photos: List<Photo>, onSettings: (() -> Unit)?, onSleep: (() -> Unit)?, onPowerOff: (() -> Unit)?, openSystem: (Intent) -> Unit) {
     val context = LocalContext.current
     var index by remember { mutableIntStateOf(0) }
     var paused by remember { mutableStateOf(false) }
@@ -191,7 +191,7 @@ private fun Player(s: Settings, api: Immich, loader: coil.ImageLoader, photos: L
         AnimatedVisibility(controls, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .35f))) {
                 Row(Modifier.align(Alignment.TopStart).padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Actions(onSettings, onSleep, openSystem, Modifier.padding(end = 16.dp))
+                    Actions(onSettings, onSleep, onPowerOff, openSystem, Modifier.padding(end = 16.dp))
                     Text("${index.mod(slides.size) + 1} / ${slides.size}", style = shadowed, fontSize = 16.sp)
                 }
                 RoundButton(Icons.Rounded.ChevronLeft, "Previous", { go(-1) }, Modifier.align(Alignment.CenterStart).padding(24.dp))
@@ -302,15 +302,16 @@ private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, m
     ) { Icon(icon, label, Modifier.size(if (big) 44.dp else 30.dp)) }
 }
 
-/** Settings, Android's settings and sleep, where the slideshow runs as an app rather than a screensaver. */
+/** Settings, Android's settings, sleep and power off, where the slideshow runs as an app rather than a screensaver. */
 @Composable
-private fun Actions(onSettings: (() -> Unit)?, onSleep: (() -> Unit)?, openSystem: (Intent) -> Unit, modifier: Modifier) {
+private fun Actions(onSettings: (() -> Unit)?, onSleep: (() -> Unit)?, onPowerOff: (() -> Unit)?, openSystem: (Intent) -> Unit, modifier: Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (onSettings != null) RoundButton(Icons.Rounded.Settings, "Settings", onSettings)
         if (onSleep != null) RoundButton(Icons.Rounded.Bedtime, "Sleep", onSleep)
         if (onSettings != null) RoundButton(Icons.Rounded.Android, "Android settings", {
             openSystem(Intent(android.provider.Settings.ACTION_SETTINGS))
         })
+        if (onPowerOff != null) RoundButton(Icons.Rounded.PowerSettingsNew, "Power off", onPowerOff)
     }
 }
 

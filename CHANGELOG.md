@@ -18,4 +18,6 @@
 - Caches photos on the device, up to a configurable share of free storage: 80% by default on photo frames,
   5% on phones.
 - Keeps retrying at startup while Wi-Fi or the clock aren't ready yet.
+- Power off button in the controls, on rooted devices: makes all storage read-only and says when
+  the frame can be unplugged safely, for frames without a power button.
 - Runs on Android 5.0 and up, including photo frames without back or home buttons.
