@@ -1,2 +1,2 @@
 <dream xmlns:android="http://schemas.android.com/apk/res/android"
-    android:settingsActivity="net.vanviegen.immichframe/.MainActivity" />
+    android:settingsActivity="net.vanviegen.reframe/.MainActivity" />

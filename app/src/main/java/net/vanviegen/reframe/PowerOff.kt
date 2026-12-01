@@ -1,4 +1,4 @@
-package net.vanviegen.immichframe
+package net.vanviegen.reframe
 
 import java.io.File
 

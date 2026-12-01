@@ -1,4 +1,4 @@
-package net.vanviegen.immichframe
+package net.vanviegen.reframe
 
 import android.content.Context
 import android.content.pm.PackageManager

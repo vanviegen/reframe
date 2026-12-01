@@ -1,4 +1,4 @@
-package net.vanviegen.immichframe
+package net.vanviegen.reframe
 
 import android.os.Bundle
 import android.view.WindowManager

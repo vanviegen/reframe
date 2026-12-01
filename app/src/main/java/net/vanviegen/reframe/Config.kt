@@ -1,4 +1,4 @@
-package net.vanviegen.immichframe
+package net.vanviegen.reframe
 
 import android.content.ComponentName
 import android.content.Intent
@@ -93,7 +93,7 @@ fun Config(initial: Settings, onStart: (Settings) -> Unit) {
     Scaffold(
         topBar = {
             LargeTopAppBar(
-                title = { Text("Immich Frame", fontWeight = FontWeight.SemiBold) },
+                title = { Text("Reframe", fontWeight = FontWeight.SemiBold) },
                 colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 actions = {
                     if (s.configured) Button({ onStart(s) }, Modifier.padding(end = 12.dp)) {
@@ -287,7 +287,7 @@ fun Config(initial: Settings, onStart: (Settings) -> Unit) {
                     if (it) context.open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
                 }
                 val openSystem = rememberSystemScreenOpener()
-                Link("Use as screensaver", "Pick Immich Frame in the system's screensaver settings") { openSystem(Intent(ACTION_DREAM_SETTINGS)) }
+                Link("Use as screensaver", "Pick Reframe in the system's screensaver settings") { openSystem(Intent(ACTION_DREAM_SETTINGS)) }
                 Link("Android settings", "Wi-Fi, display, date and time, default home app") { openSystem(Intent(ACTION_SETTINGS)) }
                 val cacheRoom by produceState(0L) { value = withContext(Dispatchers.IO) { Immich.cacheRoom(context) } }
                 Stepper("Photo cache, of free storage", cacheOptions, s.cachePercent,

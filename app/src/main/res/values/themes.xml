@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">Immich Frame</string>
-    <style name="Theme.ImmichFrame" parent="android:Theme.Material.NoActionBar">
+    <string name="app_name">Reframe</string>
+    <style name="Theme.Reframe" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

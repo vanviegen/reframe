@@ -1,4 +1,4 @@
-package net.vanviegen.immichframe
+package net.vanviegen.reframe
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade

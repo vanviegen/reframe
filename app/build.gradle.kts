@@ -5,16 +5,21 @@ plugins {
 }
 
 android {
-    namespace = "net.vanviegen.immichframe"
+    namespace = "net.vanviegen.reframe"
     compileSdk = 35
     // A fixed debug key, so every build can update an installed one (the default key is per machine).
     signingConfigs.getByName("debug") { storeFile = file("debug.keystore") }
     defaultConfig {
-        applicationId = "net.vanviegen.immichframe"
+        applicationId = "net.vanviegen.reframe"
         minSdk = 21
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+    }
+    buildTypes.getByName("debug") {
+        // Drops unused library code (most of the Material icons); proguard-rules.pro keeps it debuggable.
+        isMinifyEnabled = true
+        proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
     }
     buildFeatures { compose = true }
     compileOptions {

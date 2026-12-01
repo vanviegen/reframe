@@ -9,7 +9,7 @@
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:banner="@mipmap/ic_launcher"
-        android:theme="@style/Theme.ImmichFrame"
+        android:theme="@style/Theme.Reframe"
         android:usesCleartextTraffic="true">
 
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"

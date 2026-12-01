@@ -1,4 +1,4 @@
-package net.vanviegen.immichframe
+package net.vanviegen.reframe
 
 import android.service.dreams.DreamService
 import androidx.compose.material3.MaterialTheme
