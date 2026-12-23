@@ -1,17 +1,26 @@
 package net.vanviegen.reframe
 
+import android.Manifest.permission.WRITE_SECURE_SETTINGS
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings.ACTION_DREAM_SETTINGS
 import android.provider.Settings.ACTION_SETTINGS
+import android.provider.Settings.Secure
+import androidx.core.content.ContextCompat
 import android.text.format.Formatter
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -112,15 +121,16 @@ fun Config(initial: Settings, onStart: (Settings) -> Unit) {
         ) {
             Section("Server", Icons.Rounded.Dns) {
                 OutlinedTextField(
-                    s.server, { update(s.copy(server = it)) }, Modifier.fillMaxWidth(),
+                    s.server, { update(s.copy(server = it)) }, Modifier.fillMaxWidth().remoteEditable(),
                     label = { Text("Immich address") }, placeholder = { Text("https://photos.example.com") },
-                    singleLine = true, keyboardActions = done,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done)
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next)
                 )
                 var showKey by remember { mutableStateOf(false) }
                 OutlinedTextField(
-                    s.apiKey, { update(s.copy(apiKey = it.trim())) }, Modifier.fillMaxWidth(),
-                    label = { Text("API key") }, singleLine = true, keyboardActions = done,
+                    s.apiKey, { update(s.copy(apiKey = it.trim())) }, Modifier.fillMaxWidth().remoteEditable(),
+                    label = { Text("API key") }, singleLine = true,
+                    keyboardActions = KeyboardActions(onDone = { focus.clearFocus(); connectAttempt++ }),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
@@ -165,7 +175,7 @@ fun Config(initial: Settings, onStart: (Settings) -> Unit) {
                     var filter by remember { mutableStateOf("") }
                     fun matches(name: String) = name.contains(filter.trim(), ignoreCase = true)
                     if (connected) OutlinedTextField(
-                        filter, { filter = it }, Modifier.fillMaxWidth(), placeholder = { Text("Filter albums and people") },
+                        filter, { filter = it }, Modifier.fillMaxWidth().remoteEditable(), placeholder = { Text("Filter albums and people") },
                         leadingIcon = { Icon(Icons.Rounded.Search, null) }, singleLine = true, keyboardActions = done,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         trailingIcon = { if (filter.isNotEmpty()) IconButton({ filter = "" }) { Icon(Icons.Rounded.Close, "Clear") } }
@@ -287,7 +297,24 @@ fun Config(initial: Settings, onStart: (Settings) -> Unit) {
                     if (it) context.open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
                 }
                 val openSystem = rememberSystemScreenOpener()
-                Link("Use as screensaver", "Pick Reframe in the system's screensaver settings") { openSystem(Intent(ACTION_DREAM_SETTINGS)) }
+                // Some TVs have no screensaver picker. Granted WRITE_SECURE_SETTINGS (only adb can), the app sets itself.
+                if (ContextCompat.checkSelfPermission(context, WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED) {
+                    val resolver = context.contentResolver
+                    val dream = ComponentName(context, SlideshowDream::class.java).flattenToShortString()
+                    var isDream by remember { mutableStateOf(Secure.getString(resolver, "screensaver_components") == dream) }
+                    Toggle("Use as screensaver", "Show the slideshow when the device is idle", isDream) {
+                        Secure.putString(resolver, "screensaver_components",
+                            if (it) dream else Secure.getString(resolver, "screensaver_default_component"))
+                        if (it) Secure.putInt(resolver, "screensaver_enabled", 1)
+                        isDream = it
+                    }
+                } else Link(
+                    "Use as screensaver",
+                    if (pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK))
+                        "Pick Reframe in the system's screensaver settings. Where nothing opens, allow Reframe to set it with " +
+                            "adb shell pm grant ${context.packageName} $WRITE_SECURE_SETTINGS"
+                    else "Pick Reframe in the system's screensaver settings"
+                ) { openSystem(Intent(ACTION_DREAM_SETTINGS)) }
                 Link("Android settings", "Wi-Fi, display, date and time, default home app") { openSystem(Intent(ACTION_SETTINGS)) }
                 val cacheRoom by produceState(0L) { value = withContext(Dispatchers.IO) { Immich.cacheRoom(context) } }
                 Stepper("Photo cache, of free storage", cacheOptions, s.cachePercent,
@@ -307,6 +334,28 @@ fun Config(initial: Settings, onStart: (Settings) -> Unit) {
 
 fun Context.open(intent: Intent) {
     runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/**
+ * Compose opens the keyboard for any focused text field, so without a touch screen a wrapper takes the arrow keys'
+ * focus, and hands it, and with it the keyboard, to the field itself only on Center.
+ */
+@Composable
+private fun Modifier.remoteEditable(): Modifier {
+    if (LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) return this
+    var editing by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(false) }
+    val field = remember { FocusRequester() }
+    return onFocusChanged { selected = it.isFocused; if (!it.hasFocus) editing = false }
+        .onKeyEvent {
+            val open = !editing && it.type == KeyEventType.KeyDown && it.key in setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+            if (open) { editing = true; field.requestFocus() }
+            open
+        }
+        .focusable()
+        .then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, OutlinedTextFieldDefaults.shape) else Modifier)
+        .focusProperties { canFocus = editing }
+        .focusRequester(field)
 }
 
 @Composable

@@ -6,7 +6,11 @@ import androidx.compose.animation.core.*
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -101,6 +105,8 @@ fun Slideshow(s: Settings, onSettings: (() -> Unit)?, onSleep: (() -> Unit)?, on
     }
 }
 
+private val navigationKeys = setOf(Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown, Key.DirectionCenter, Key.Enter)
+
 @Composable
 private fun Player(s: Settings, api: Immich, loader: coil.ImageLoader, photos: List<Photo>, onSettings: (() -> Unit)?, onSleep: (() -> Unit)?, onPowerOff: (() -> Unit)?, openSystem: (Intent) -> Unit) {
     val context = LocalContext.current
@@ -141,23 +147,30 @@ private fun Player(s: Settings, api: Immich, loader: coil.ImageLoader, photos: L
     LaunchedEffect(controls, controlsTouched) { if (controls) { delay(5000); controls = false } }
 
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // Controls opened with a remote's keys get focus, for the keys to move through them; Back closes them.
+    var byKeys by remember { mutableStateOf(false) }
+    val controlsFocus = remember { FocusRequester() }
+    LaunchedEffect(controls) { if (!controls) focus.requestFocus() else if (byKeys) controlsFocus.requestFocus() }
+    BackHandler(controls && byKeys) { controls = false }
     Box(
         Modifier.fillMaxSize()
             .focusRequester(focus).focusable()
+            .onPreviewKeyEvent { if (controls) controlsTouched++; false }
             .onKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                // While the controls show, the arrow keys and Center are theirs, to move between and press them.
+                if (controls && e.key in navigationKeys) return@onKeyEvent false
                 when (e.key) {
                     Key.DirectionLeft, Key.MediaPrevious -> go(-1)
                     Key.DirectionRight, Key.MediaNext -> go(1)
-                    Key.DirectionCenter, Key.Enter, Key.DirectionUp, Key.DirectionDown -> { controls = !controls; controlsTouched++ }
+                    Key.DirectionCenter, Key.Enter, Key.DirectionUp, Key.DirectionDown -> { byKeys = true; controls = true }
                     Key.MediaPlayPause, Key.Spacebar -> paused = !paused
                     Key.Menu -> onSettings?.invoke()
                     else -> return@onKeyEvent false
                 }
                 true
             }
-            .pointerInput(Unit) { detectTapGestures { controls = !controls; controlsTouched++ } }
+            .pointerInput(Unit) { detectTapGestures { byKeys = false; controls = !controls; controlsTouched++ } }
             .pointerInput(Unit) {
                 var dx = 0f
                 detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = {
@@ -198,7 +211,7 @@ private fun Player(s: Settings, api: Immich, loader: coil.ImageLoader, photos: L
                 RoundButton(Icons.Rounded.ChevronRight, "Next", { go(1) }, Modifier.align(Alignment.CenterEnd).padding(24.dp))
                 RoundButton(
                     if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (paused) "Play" else "Pause",
-                    { paused = !paused; controlsTouched++ }, Modifier.align(Alignment.Center), big = true
+                    { paused = !paused; controlsTouched++ }, Modifier.align(Alignment.Center).focusRequester(controlsFocus), big = true
                 )
             }
         }
@@ -296,9 +309,13 @@ private fun Clock(s: Settings, modifier: Modifier) {
 
 @Composable
 private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, big: Boolean = false) {
+    // A ring shows where a remote's keys are, as the focus highlight barely shows over a photo.
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
     FilledIconButton(
-        onClick, modifier.size(if (big) 80.dp else 56.dp),
-        colors = IconButtonDefaults.filledIconButtonColors(Color.Black.copy(alpha = .45f), Color.White)
+        onClick, modifier.size(if (big) 80.dp else 56.dp).then(if (focused) Modifier.border(3.dp, Color.White, CircleShape) else Modifier),
+        colors = IconButtonDefaults.filledIconButtonColors(Color.Black.copy(alpha = .45f), Color.White),
+        interactionSource = interaction
     ) { Icon(icon, label, Modifier.size(if (big) 44.dp else 30.dp)) }
 }
 

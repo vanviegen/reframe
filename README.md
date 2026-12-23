@@ -27,6 +27,8 @@ It runs on Android 5.0 and up.
 
 Reframe has been tested on a **Denver 10.1" Frameo frame**. Many other Frameo-based frames should work too, as they are mostly the same hardware under different brands.
 
+It also runs as the screensaver on a **Philips TPM191E** TV (Android 12). Its settings offer no screensaver choice, so allow Reframe to set it with adb, as under [Installing as a screensaver](#installing-as-a-screensaver).
+
 **Tried it on your device? Please [open an issue](../../issues/new) and say how it went, even if everything worked.** Reports that it works are as useful as bug reports: they tell others which devices to get. If something doesn't work, you're welcome to point a coding agent at this project and your device to add proper support. [AGENTS.md](AGENTS.md) tells it how to do that without breaking other devices.
 
 ## Installing on a photo frame
@@ -51,9 +53,9 @@ You need [adb](https://developer.android.com/tools/releases/platform-tools) on a
 2. **Open Reframe** and connect to Immich, as in step 4 above.
 3. **Pick it as the screensaver**: in Reframe's settings, under *Device*, tap *Use as screensaver* and choose Reframe. Android starts the screensaver when the device is idle, and on phones and tablets only while charging or docked, depending on the *When to start* setting.
 
-   Some TVs (Google TV among them) don't let you choose a screensaver. There, set it with adb:
+   Some TVs (Google TV among them) don't let you choose a screensaver. There, allow Reframe to set it with adb, after which *Use as screensaver* becomes a switch:
    ```sh
-   adb shell settings put secure screensaver_components net.vanviegen.reframe/.SlideshowDream
+   adb shell pm grant net.vanviegen.reframe android.permission.WRITE_SECURE_SETTINGS
    ```
 
 ## Building
